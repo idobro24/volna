@@ -477,7 +477,7 @@ function render(top = true) {
   paint();
   const y = scrollY;
   $('#tabs').hidden = !S.ready;
-  $('#view').innerHTML = S.ready ? VIEWS[tab]() : vStart();
+  $('#view').innerHTML = (S.ready ? VIEWS[tab]() : vStart()) + '<p class="by" lang="en">Created by Irina Dobroslavskaya</p>';
   $('#tabs').innerHTML = TABS.map(([v, t]) => `<button data-a="tab" data-t="${v}" ${v === tab ? 'aria-current="page"' : ''}>${icon(v)}${t}</button>`).join('');
   scrollTo(0, top ? 0 : y);
 }
