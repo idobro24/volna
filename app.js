@@ -38,8 +38,8 @@ const fmt = (k, o = { day: 'numeric', month: 'long' }) => dt(k).toLocaleDateStri
 const word = (n, a, b, c) => { const x = n % 10, y = n % 100; return x === 1 && y !== 11 ? a : x >= 2 && x <= 4 && (y < 12 || y > 14) ? b : c; };
 const times = n => n + ' ' + word(n, 'раз', 'раза', 'раз');
 const xs = k => (S.set.sex && S.days[k] && S.days[k].x) || [];
-/* Сердечек столько, сколько раз: дугой по кругу вокруг числа, начиная снизу */
-const hearts = n => { if (!n) return ''; const st = Math.min(33, 360 / n); return `<i class="hs${n > 11 ? ' many' : ''}" aria-hidden="true">${Array.from({ length: n }, (_, j) => { const a = (180 - (j - (n - 1) / 2) * st) * Math.PI / 180; return `<i style="left:${(50 + 50 * Math.sin(a)).toFixed(1)}%;top:${(50 - 50 * Math.cos(a)).toFixed(1)}%">♥\uFE0E</i>`; }).join('')}</i>`; };
+/* Сердечек столько, сколько раз: первое внизу, дальше по кругу: вправо, влево, вправо */
+const hearts = n => { if (!n) return ''; const st = Math.min(33, 360 / n); return `<i class="hs${n > 11 ? ' many' : ''}" aria-hidden="true">${Array.from({ length: n }, (_, j) => { const a = (180 - (j % 2 ? (j + 1) / 2 : -j / 2) * st) * Math.PI / 180; return `<i style="left:${(50 + 50 * Math.sin(a)).toFixed(1)}%;top:${(50 - 50 * Math.cos(a)).toFixed(1)}%">♥\uFE0E</i>`; }).join('')}</i>`; };
 const heart = (a, n) => `<button class="hb${n ? ' on' : ''}" data-a="${a}" aria-label="Отметить близость${n ? ', уже ' + times(n) : ''}">${icon('cycle')}${n ? `<b>${n}</b>` : ''}</button>`;
 const days = n => n + ' ' + word(n, 'день', 'дня', 'дней');
 const ICONS = {
@@ -178,7 +178,6 @@ function vToday() {
 <div class="row acts">${acts || `<button class="btn alt" data-a="view" data-k="${now}">Вернуться к сегодня</button>`}</div>
 <div class="stack" style="margin-top:16px">
 ${ask ? `<section class="card"><h3>Когда закончились месячные?</h3><p class="soft small">Начались ${fmt(m.last.start)}. Так прогноз станет точнее.</p><input type="date" id="endDate" aria-label="Последний день месячных" min="${m.last.start}" max="${now}" value="${add(m.last.start, m.P - 1)}"><button class="btn wide" data-a="endDate">Сохранить</button></section>` : ''}
-${e && (e.m || e.f || e.s.length || e.n || xs(view).length) ? `<section class="card"><div class="head"><h3>Твои отметки</h3><button class="link" data-a="log" data-k="${view}">Изменить</button></div>${e.m || e.f || e.s.length ? `<p>${esc([e.m, e.f ? 'сил: ' + ENERGY[e.f - 1][1].toLowerCase() : '', ...e.s].filter(Boolean).join(', '))}</p>` : ''}${xs(view).length ? `<p>Близость: ${times(xs(view).length)}</p>` : ''}${e.n ? `<p class="soft">${esc(e.n)}</p>` : ''}</section>` : ''}
 ${S.set.hormones ? `<section class="card"><h2>На гормональной контрацепции</h2><p>Обычно овуляции нет, поэтому фазы не показываю: гормоны даёт препарат. Кровотечение в перерыве похоже на месячные, но устроено иначе. Отметки и продукты работают как обычно.</p></section>`
   : has ? `<section class="card phase ${i.ph}"><h2>${P.name}</h2><p>${P.now}</p><div class="duo"><div><h3>Обычно легче</h3>${list(P.easy)}</div><div><h3>Бывает сложнее</h3>${list(P.hard)}</div></div><p>${P.self}</p>${m.sure ? '' : '<p class="small soft">Мы с тобой только знакомимся, поэтому расчёт примерный. После двух полных циклов он подстроится под тебя.</p>'}</section>` : ''}
 ${food.length ? `<section class="card"><div class="head"><h3>Что приготовить</h3><button class="link" data-a="tab" data-t="food">На неделю</button></div><p>${food.map(f => f[0].split(/[,:]/)[0].toLowerCase()).join(', ').replace(/^./, c => c.toUpperCase())}</p><p class="soft">Например: ${pickMeals([i.ph]).slice(0, 2).map(x => x[0].toLowerCase()).join(' или ')}.</p></section>` : ''}
@@ -465,7 +464,7 @@ function openInfo() {
 <p><b>Сегодня.</b> День и фаза цикла простыми словами, отметки самочувствия и близости.</p><p><b>Календарь.</b> Прошлые месячные и примерный прогноз.</p><p><b>Продукты и движение.</b> Идеи еды на неделю, упражнения и комплексы с музыкой.</p><p><b>Мой цикл.</b> Твоя статистика.</p>
 <h3>Твои записи</h3><p>Хранятся только на этом телефоне и никуда не отправляются. Если удалить приложение, они исчезнут, поэтому иногда сохраняй копию в настройках.</p>
 <h3>Важно</h3><p>Прогноз примерный: он не подходит для контрацепции и не заменяет врача.</p>
-<p class="soft small ver">@${TG}. Версия 15</p></div>`);
+<p class="soft small ver">@${TG}. Версия 16</p></div>`);
 }
 function openSettings() {
   const m = model();
