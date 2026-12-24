@@ -216,3 +216,6 @@ main .set .soft{color:var(--txt-soft)}
 
 .by{text-align:center;font-size:14px;font-weight:300;letter-spacing:.02em;color:var(--on);margin:26px 0 4px}
 body:not([data-bg=dawn]) .by{text-shadow:0 1px 8px rgba(35,14,38,.7)}
+/* Кнопка «i» и окно «О приложении» */
+.tools{display:flex;gap:10px;flex:none}
+.about{display:grid;gap:10px}.about h3{margin-top:8px}.about b{font-weight:500}.about a.btn{text-decoration:none}.ver{text-align:center}

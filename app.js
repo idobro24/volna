@@ -38,7 +38,7 @@ const days = n => n + ' ' + word(n, 'день', 'дня', 'дней');
 const ICONS = {
   today: 'M3 14c3-5 6-5 9 0s6 5 9 0M3 19c3-3 6-3 9 0s6 3 9 0M16 6.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0', cal: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4',
   food: 'M12 8c-3-3-8-1-8 4 0 5 4 9 6 9 1 0 1-.5 2-.5s1 .5 2 .5c2 0 6-4 6-9 0-5-5-7-8-4zM12 8c0-3 1-5 4-5', move: 'M13 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 9l-1 6 4 3 1 4M11 15l-3 3-3 3M12 9l4 3h3M12 9l-4 2-1 3',
-  cycle: 'M12 21s-8-5-8-11a4.500 4.500 0 0 1 8-2.800A4.500 4.500 0 0 1 20 10c0 6-8 11-8 11z', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+  cycle: 'M12 21s-8-5-8-11a4.500 4.500 0 0 1 8-2.800A4.500 4.500 0 0 1 20 10c0 6-8 11-8 11z', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11.200v5.300M12 7.600v.010', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
   x: 'M6 6l12 12M18 6L6 18', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', plus: 'M12 5v14M5 12h14' };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
@@ -125,7 +125,7 @@ let tab = 'today', view = today(), month = today().slice(0, 7), exTag = '', last
 const TABS = [['today', 'Сегодня'], ['cal', 'Календарь'], ['food', 'Продукты'], ['move', 'Движение'], ['cycle', 'Мой цикл']];
 const list = (a, c) => `<ul class="dot ${c || ''}">${a.map(t => `<li>${t}</li>`).join('')}</ul>`;
 const title = (t, extra = '') => `<header class="top"><h1>${t}</h1>${extra || gear()}</header>`;
-const gear = () => `<button class="icon" data-a="settings" aria-label="Настройки">${icon('gear')}</button>`;
+const gear = () => `<span class="tools"><button class="icon" data-a="info" aria-label="О приложении и связь">${icon('info')}</button><button class="icon" data-a="settings" aria-label="Настройки">${icon('gear')}</button></span>`;
 
 function week() {
   const w = (dt(view).getDay() + 6) % 7, mon = add(view, -w), m = model();
@@ -433,6 +433,18 @@ function openLog(k) {
     + `<label class="f">Заметка<textarea id="note" maxlength="2000" placeholder="Что хочется запомнить">${esc(d.n)}</textarea></label><button class="btn wide" data-a="close">Готово</button>`);
 }
 const stepper = (id, label, v) => `<div class="f">${label}<div class="step"><button data-a="step" data-id="${id}" data-n="-1" aria-label="Меньше">−</button><output id="${id}">${days(v)}</output><button data-a="step" data-id="${id}" data-n="1" aria-label="Больше">+</button></div></div>`;
+// Ник в Telegram без @
+const TG = 'irish_dobr';
+function openInfo() {
+  sheet('О приложении', `<div class="about"><p>«Волна» спокойно рассказывает о цикле: что сейчас происходит в теле, что даётся легче, а что труднее.</p>
+<h3>Связь</h3><p>Есть идея или что-то не работает? Напиши мне.</p>
+<a class="btn wide" href="https://t.me/${TG}" target="_blank" rel="noopener">Написать в Telegram</a>
+<h3>Как пользоваться</h3>
+<p><b>Сегодня.</b> День и фаза цикла простыми словами, отметки самочувствия.</p><p><b>Календарь.</b> Прошлые месячные и примерный прогноз.</p><p><b>Продукты и движение.</b> Идеи еды на неделю, упражнения и комплексы с музыкой.</p><p><b>Мой цикл.</b> Твоя статистика.</p>
+<h3>Твои записи</h3><p>Хранятся только на этом телефоне и никуда не отправляются. Если удалить приложение, они исчезнут, поэтому иногда сохраняй копию в настройках.</p>
+<h3>Важно</h3><p>Прогноз примерный: он не подходит для контрацепции и не заменяет врача.</p>
+<p class="soft small ver">@${TG}. Версия 13</p></div>`);
+}
 function openSettings() {
   const m = model();
   sheet('Настройки', `${stepper('len', 'Длина цикла', S.set.len)}${stepper('plen', 'Сколько идут месячные', S.set.plen)}
@@ -517,7 +529,7 @@ const ACT = {
     b.parentNode.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', f === 's' ? d.s.includes(c.dataset.v) : f === 'm' ? d.m === c.dataset.v : d[f] === +c.dataset.v));
   },
   bg(b) { S.set.bg = b.dataset.v; save(); paint(); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
-  close: closeSheet, settings: openSettings,
+  close: closeSheet, settings: openSettings, info: openInfo,
   no(b) { const v = b.dataset.v, i = S.set.no.indexOf(v); i < 0 ? S.set.no.push(v) : S.set.no.splice(i, 1); save(); render(false); },
   tag(b) { exTag = b.dataset.v; render(false); },
   ex(b) { openEx(b.dataset.id); }, go: runTimer,
