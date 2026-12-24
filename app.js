@@ -388,7 +388,7 @@ function insights(m) {
     [...d.s, d.m].filter(Boolean).forEach(t => { x.c[t] = (x.c[t] || 0) + 1; });
   });
   return ['men', 'fol', 'ovu', 'lut'].filter(p => st[p] && st[p].n >= 2).map(p => {
-    const x = st[p], top = Object.entries(x.c).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => esc(t.toLowerCase()) + ' (' + n + ')');
+    const x = st[p], top = Object.entries(x.c).sort((a, b) => b[1] - a[1]).slice(0, 4);
     return { p, n: x.n, top, f: x.f.length >= 2 ? x.f.reduce((a, b) => a + b, 0) / x.f.length : 0 };
   });
 }
@@ -402,13 +402,25 @@ function alerts(m) {
   if (Object.keys(S.days).filter(k => diff(k, now) <= 90 && S.days[k].s.includes('Сильная боль')).length >= 2) a.push('Сильная боль отмечена несколько раз за три месяца.');
   return a;
 }
+const PH = ['men', 'fol', 'ovu', 'lut'];
 function sexCard(m) {
   const now = today(), all = Object.keys(S.days).filter(k => k <= now && xs(k).length).sort().reverse();
-  if (!all.length) return `<section class="card"><h2>Близость</h2><p>Здесь появится история. Нажимай на сердечко на экране «Сегодня» или в любом дне календаря: каждое нажатие считается отдельным разом.</p></section>`;
-  const sum = p => all.filter(k => k.startsWith(p)).reduce((n, k) => n + xs(k).length, 0), ago = diff(all[0], now);
-  const prev = key(new Date(+now.slice(0, 4), +now.slice(5, 7) - 2, 1, 12)).slice(0, 7);
-  return `<section class="card"><h2>Близость</h2><p>Последний раз ${ago === 0 ? 'сегодня' : ago === 1 ? 'вчера' : days(ago) + ' назад'}. В этом месяце ${times(sum(now.slice(0, 7)))}, в прошлом ${times(sum(prev))}.</p>
-<div class="xl">${all.slice(0, 12).map(k => { const i = info(k, m); return `<button data-a="log" data-k="${k}"><span>${fmt(k)}</span><span class="soft small">${i.day && i.ph !== 'none' ? 'день ' + i.day : ''}</span><b>${times(xs(k).length)}</b></button>`; }).join('')}</div>${all.length > 12 ? '<p class="soft small">Более ранние дни отмечены сердечками в календаре.</p>' : ''}</section>`;
+  if (!all.length) return `<section class="card"><h2>Близость</h2><p>Здесь появится статистика. Нажимай на сердечко на экране «Сегодня» или в любом дне календаря: каждое нажатие считается отдельным разом.</p></section>`;
+  const count = l => l.reduce((n, k) => n + xs(k).length, 0), ago = diff(all[0], now);
+  const mon = [5, 4, 3, 2, 1, 0].map(n => { const p = key(new Date(+now.slice(0, 4), +now.slice(5, 7) - 1 - n, 1, 12)).slice(0, 7); return { p, n: count(all.filter(k => k.startsWith(p))) }; });
+  const top = Math.max(...mon.map(x => x.n), 1), label = p => dt(p + '-01').toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '');
+  // По фазам считаем только дни, для которых цикл известен
+  const ph = PH.map(p => ({ p, n: S.set.hormones ? 0 : count(all.filter(k => info(k, m).ph === p)) })), sum = ph.reduce((a, x) => a + x.n, 0);
+  return `<section class="card"><h2>Близость</h2>
+<div class="nums"><div><b>${mon[5].n}</b>${word(mon[5].n, 'раз', 'раза', 'раз')} в этом месяце</div><div><b>${mon[4].n}</b>${word(mon[4].n, 'раз', 'раза', 'раз')} в прошлом</div><div>${ago ? `<b>${ago}</b>${word(ago, 'день', 'дня', 'дней')} назад последний раз` : '<b class="now">♥︎</b>последний раз сегодня'}</div></div>
+<div class="cols" role="img" aria-label="По месяцам: ${mon.map(x => label(x.p) + ' ' + x.n).join(', ')}">${mon.map((x, q) => `<div class="${q === 5 ? 'on' : ''}"><b>${x.n || ''}</b><i style="height:${x.n ? Math.max(12, Math.round(x.n / top * 96)) : 4}px"></i><span>${label(x.p)}</span></div>`).join('')}</div>
+${sum ? `<h3>По фазам цикла</h3><div class="split" aria-hidden="true">${ph.filter(x => x.n).map(x => `<i class="${x.p}" style="flex:${x.n}"></i>`).join('')}</div><div class="legend">${ph.map(x => `<span class="${x.p}${x.n ? '' : ' zero'}"><i></i>${PHASES[x.p].short}<b>${x.n}</b></span>`).join('')}</div>` : ''}
+<details class="days"><summary>По дням</summary><div class="xl">${all.slice(0, 20).map(k => { const i = info(k, m), n = xs(k).length; return `<button data-a="log" data-k="${k}" aria-label="${fmt(k)}, ${times(n)}"><span>${fmt(k)}</span><span class="soft small">${i.day && i.ph !== 'none' ? 'день ' + i.day : ''}</span><b class="hh">${n > 6 ? '♥︎ × ' + n : '♥︎'.repeat(n)}</b></button>`; }).join('')}</div>${all.length > 20 ? '<p class="soft small">Более ранние дни отмечены сердечками в календаре.</p>' : ''}</details></section>`;
+}
+// Что повторяется в каждой фазе: силы делениями, отметки полосками
+function insightCard(ins) {
+  const max = Math.max(1, ...ins.flatMap(x => x.top.map(t => t[1])));
+  return `<section class="card"><h2>Как бывает у тебя</h2>${ins.length ? ins.map(x => { const f = x.f ? x.f < 1.67 ? 1 : x.f < 2.34 ? 2 : 3 : 0; return `<div class="how ${x.p}"><div class="head"><h3>${PHASES[x.p].name}</h3>${f ? `<span class="pow" role="img" aria-label="Сил обычно ${['мало', 'средне', 'много'][f - 1]}">силы <i class="on"></i><i class="${f > 1 ? 'on' : ''}"></i><i class="${f > 2 ? 'on' : ''}"></i></span>` : ''}</div>${x.top.map(([t, n]) => `<div class="hb2"><span>${esc(t)}</span><i><u style="width:${Math.round(n / max * 100)}%"></u></i><b>${n}</b></div>`).join('')}</div>`; }).join('') + '<p class="soft small">Числа — сколько дней с такой отметкой.</p>' : '<p>Отмечай силы, настроение и симптомы. После нескольких отметок покажу, что повторяется именно у тебя: это точнее общих описаний.</p>'}</section>`;
 }
 function vCycle() {
   const m = model(), al = alerts(m), ins = insights(m), l = m.six.map(c => c.len), known = m.ps.filter(p => p.closed || p.len > 1), max = Math.max(35, ...l);
@@ -418,7 +430,7 @@ ${al.length ? `<section class="card ovu phase"><h3>Стоит обсудить �
 <section class="card"><h2>Статистика</h2>${l.length ? `<div class="nums"><div><b>${mean(l)}</b>${word(mean(l), 'день', 'дня', 'дней')} цикл в среднем</div><div><b>${known.length ? mean(known.slice(-6).map(p => p.len)) : '–'}</b>столько дней идут месячные</div><div><b>${l.length > 1 ? Math.max(...l) - Math.min(...l) : '–'}</b>на столько дней отличаются циклы</div></div>
 <div>${m.six.slice().reverse().map(c => `<div class="bar"><span>${fmt(c.start, { day: 'numeric', month: 'short' })}</span><i><u style="width:${clamp(c.plen / max * 100, 2, 100)}%"></u></i><b>${c.len}</b></div>`).join('')}</div><p class="soft small">Полоска — цикл, розовая часть — месячные. Сдвиг на несколько дней от месяца к месяцу обычен.</p>` : '<p>Здесь появятся длина цикла и сравнение по месяцам, когда ты отметишь начало двух месячных. Прошлые можно добавить в календаре.</p>'}</section>
 ${S.set.sex ? sexCard(m) : ''}
-<section class="card"><h2>Как бывает у тебя</h2>${ins.length ? ins.map(x => `<div class="${x.p}"><h3 style="color:var(--c)">${PHASES[x.p].name}</h3><p>${x.f ? 'Сил обычно ' + (x.f < 1.67 ? 'мало' : x.f < 2.34 ? 'средне' : 'много') + '. ' : ''}${x.top.length ? 'Чаще всего: ' + x.top.join(', ') + '.' : ''}</p></div>`).join('') : '<p>Отмечай силы, настроение и симптомы. После нескольких отметок покажу, что повторяется именно у тебя: это точнее общих описаний.</p>'}</section>
+${insightCard(ins)}
 <section class="card"><h2>Цикл простыми словами</h2><p>Цикл похож на море: то прилив, то отлив. Поэтому в разные дни ты и чувствуешь себя по-разному, и это не каприз. Первый день месячных — день 1. Обычно от начала до начала проходит от 21 до 35 дней, и ровно 28 бывает далеко не у всех.</p></section>
 ${['men', 'fol', 'ovu', 'lut'].map(p => { const x = PHASES[p]; return `<details class="${p}" ${p === cur ? 'open' : ''}><summary>${x.name}</summary><div><p>${x.now}</p><p><b>Обычно легче</b></p>${list(x.easy, p)}<p><b>Бывает сложнее</b></p>${list(x.hard, p)}<p>${x.self}</p></div></details>`; }).join('')}
 <p class="soft small">Так бывает у многих, но не у всех. Если у тебя по-другому, это тоже нормально: верь своим ощущениям и своим отметкам.</p>
@@ -456,6 +468,21 @@ function openLog(k) {
 const stepper = (id, label, v) => `<div class="f">${label}<div class="step"><button data-a="step" data-id="${id}" data-n="-1" aria-label="Меньше">−</button><output id="${id}">${days(v)}</output><button data-a="step" data-id="${id}" data-n="1" aria-label="Больше">+</button></div></div>`;
 // Ник в Telegram без @
 const TG = 'irish_dobr';
+const VER = 19;
+// Окошко «Что нового» само открывается один раз, если номер NEWS больше того, что уже видели
+const NEWS = 19, NEWS_KEY = 'volna.news';
+const newsSeen = () => { try { return +localStorage.getItem(NEWS_KEY) || 0; } catch (e) { return NEWS; } };
+const newsDone = () => { try { localStorage.setItem(NEWS_KEY, NEWS); } catch (e) { /* не страшно */ } };
+function openNews() {
+  newsDone();
+  sheet('Что нового', `<div class="about"><h3>Близость</h3><p>На экране «Сегодня» появилось сердечко. Нажми столько раз, сколько было: каждое нажатие считается отдельно.</p>
+<p><b>Прошлые дни.</b> Выбери день в полоске недели или в календаре и нажми сердечко там. Лишнее убирает минус.</p>
+<p><b>Календарь.</b> Сердечек вокруг числа столько, сколько раз. В «Моём цикле» появилась статистика: по месяцам и по фазам цикла.</p>
+<p class="soft">Не нужно? Выключи «Отмечать близость» в настройках.</p>
+<h3>Связь</h3><p>Кнопка «i» вверху: коротко о приложении и мой Telegram.</p>
+<h3>Мелочи</h3><p>Двойное нажатие больше не увеличивает экран, а перо не моргает, когда ставишь отметку.</p>
+<button class="btn wide" data-a="close">Понятно</button></div>`);
+}
 function openInfo() {
   sheet('О приложении', `<div class="about"><p>«Волна» спокойно рассказывает о цикле: что сейчас происходит в теле, что даётся легче, а что труднее.</p>
 <h3>Связь</h3><p>Есть идея или что-то не работает? Напиши мне.</p>
@@ -464,7 +491,8 @@ function openInfo() {
 <p><b>Сегодня.</b> День и фаза цикла простыми словами, отметки самочувствия и близости.</p><p><b>Календарь.</b> Прошлые месячные и примерный прогноз.</p><p><b>Продукты и движение.</b> Идеи еды на неделю, упражнения и комплексы с музыкой.</p><p><b>Мой цикл.</b> Твоя статистика.</p>
 <h3>Твои записи</h3><p>Хранятся только на этом телефоне и никуда не отправляются. Если удалить приложение, они исчезнут, поэтому иногда сохраняй копию в настройках.</p>
 <h3>Важно</h3><p>Прогноз примерный: он не подходит для контрацепции и не заменяет врача.</p>
-<p class="soft small ver">@${TG}. Версия 18</p></div>`);
+<button class="btn alt wide" data-a="news">Что нового</button>
+<p class="soft small ver">@${TG}. Версия ${VER}</p></div>`);
 }
 function openSettings() {
   const m = model();
@@ -507,11 +535,28 @@ function paint() {
   document.body.dataset.bg = S.set.bg;
   $('meta[name=theme-color]').content = BGS.find(b => b[0] === S.set.bg)[2];
 }
+// Меняем только то, что изменилось: иначе картинка пера перерисовывается и моргает
+function morph(a, b) {
+  const x = [...a.childNodes], y = [...b.childNodes];
+  while (x.length && y.length && x[0].isEqualNode(y[0])) { x.shift(); y.shift(); }
+  while (x.length && y.length && x[x.length - 1].isEqualNode(y[y.length - 1])) { x.pop(); y.pop(); }
+  if (x.length !== y.length) { const at = x.length ? x[x.length - 1].nextSibling : y.length ? after(a, b, y) : null; x.forEach(n => n.remove()); y.forEach(n => a.insertBefore(n, at)); return; }
+  x.forEach((n, i) => {
+    const m = y[i];
+    if (n.nodeType !== 1 || n.nodeName !== m.nodeName || /^(INPUT|TEXTAREA|SELECT)$/.test(n.nodeName)) { n.replaceWith(m); return; }
+    [...n.attributes].forEach(q => { if (!m.hasAttribute(q.name)) n.removeAttribute(q.name); });
+    [...m.attributes].forEach(q => { if (n.getAttribute(q.name) !== q.value) n.setAttribute(q.name, q.value); });
+    morph(n, m);
+  });
+}
+// Куда вставить новые элементы, если старых на этом месте нет
+function after(a, b, y) { const rest = b.childNodes.length - [...b.childNodes].indexOf(y[y.length - 1]) - 1; return a.childNodes[a.childNodes.length - rest] || null; }
 function render(top = true) {
   paint();
   const y = scrollY;
   $('#tabs').hidden = !S.ready;
-  $('#view').innerHTML = (S.ready ? VIEWS[tab]() : vStart()) + '<p class="by" lang="en">Created by Irina Dobroslavskaya</p>';
+  const html = (S.ready ? VIEWS[tab]() : vStart()) + '<p class="by" lang="en">Created by Irina Dobroslavskaya</p>';
+  if (top) $('#view').innerHTML = html; else { const t = document.createElement('div'); t.innerHTML = html; morph($('#view'), t); }
   $('#tabs').innerHTML = TABS.map(([v, t]) => `<button data-a="tab" data-t="${v}" ${v === tab ? 'aria-current="page"' : ''}>${icon(v)}${t}</button>`).join('');
   scrollTo(0, top ? 0 : y);
 }
@@ -589,7 +634,8 @@ const ACT = {
     const e = add(v, S.set.plen - 1); fill(v, e < n ? e : v); if (e < n) S.days[e].e = true;
     ACT.skip();
   },
-  skip() { S.ready = true; save(); view = today(); render(); },
+  news() { openNews(); },
+  skip() { S.ready = true; newsDone(); save(); view = today(); render(); },
   copyAll() { copy(JSON.stringify(S), 'Копия в буфере. Вставь её в Заметки'); },
   restore() { sheet('Вернуть из копии', '<label class="f">Вставь текст копии<textarea id="paste" style="min-height:160px"></textarea></label><p class="soft small">Нынешние записи заменятся записями из копии.</p><button class="btn wide" data-a="restoreYes">Вернуть записи</button>'); },
   restoreYes() {
@@ -620,5 +666,6 @@ document.addEventListener('visibilitychange', () => {
   if (lastDay !== today()) { if (view === lastDay) view = today(); month = today().slice(0, 7); lastDay = today(); if ($('#sheet').hidden) render(false); }
 });
 load(); render();
+if (S.ready && newsSeen() < NEWS) openNews();
 if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
