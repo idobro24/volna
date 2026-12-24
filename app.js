@@ -4,7 +4,7 @@
 const KEY = 'volna.v1';
 // Фоны: имя, подпись, цвет полосы вверху экрана
 const BGS = [['sunset', 'Закат', '#6E5672'], ['dawn', 'Рассвет', '#FBE0DF'], ['wave', 'Гребень', '#5E6F7C']];
-const DEF = { bg: 'sunset', len: 28, plen: 5, hormones: false, ovu: true, no: [], music: 'guitar' };
+const DEF = { bg: 'sunset', len: 28, plen: 5, hormones: false, ovu: true, sex: true, no: [], music: 'guitar' };
 let S = { days: {}, set: { ...DEF }, buy: {}, ready: false };
 let canSave = true;
 function normalize(o) {
@@ -13,11 +13,13 @@ function normalize(o) {
     const d = o.days[k];
     if (/^\d{4}-\d\d-\d\d$/.test(k) && d && typeof d === 'object') days[k] = {
       p: [0.5, 1, 2, 3].includes(d.p) ? d.p : 0, e: !!d.e, n: String(d.n || '').slice(0, 2000),
-      f: [1, 2, 3].includes(d.f) ? d.f : 0, m: String(d.m || ''), s: Array.isArray(d.s) ? d.s.map(String) : [] };
+      f: [1, 2, 3].includes(d.f) ? d.f : 0, m: String(d.m || ''), s: Array.isArray(d.s) ? d.s.map(String) : [],
+      // Близость: одна запись на каждый раз, «ЧЧ:ММ» или пусто, если время не указано
+      x: Array.isArray(d.x) ? d.x.slice(0, 50).map(t => (/^\d\d:\d\d$/.test(t) ? t : '')) : [] };
   }
   const t = (o && o.set) || {};
   return { days, ready: !!(o && o.ready), buy: (o && typeof o.buy === 'object' && o.buy) || {},
-    set: { bg: BGS.some(b => b[0] === t.bg) ? t.bg : 'sunset', len: clamp(+t.len || 28, 15, 90), plen: clamp(+t.plen || 5, 1, 12), hormones: !!t.hormones, ovu: t.ovu !== false, no: Array.isArray(t.no) ? t.no.map(String) : [], music: TUNES.some(x => x[0] === t.music) ? t.music : 'guitar' } };
+    set: { bg: BGS.some(b => b[0] === t.bg) ? t.bg : 'sunset', len: clamp(+t.len || 28, 15, 90), plen: clamp(+t.plen || 5, 1, 12), hormones: !!t.hormones, ovu: t.ovu !== false, sex: t.sex !== false, no: Array.isArray(t.no) ? t.no.map(String) : [], music: TUNES.some(x => x[0] === t.music) ? t.music : 'guitar' } };
 }
 function load() { try { const raw = localStorage.getItem(KEY); if (raw) S = normalize(JSON.parse(raw)); } catch (e) { canSave = false; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; } catch (e) { canSave = false; toast('Телефон не даёт сохранить запись'); } }
@@ -34,6 +36,11 @@ const add = (k, n) => { const d = dt(k); d.setDate(d.getDate() + n); return key(
 const diff = (a, b) => Math.round((dt(b) - dt(a)) / 864e5);
 const fmt = (k, o = { day: 'numeric', month: 'long' }) => dt(k).toLocaleDateString('ru-RU', o);
 const word = (n, a, b, c) => { const x = n % 10, y = n % 100; return x === 1 && y !== 11 ? a : x >= 2 && x <= 4 && (y < 12 || y > 14) ? b : c; };
+const times = n => n + ' ' + word(n, 'раз', 'раза', 'раз');
+const xs = k => (S.set.sex && S.days[k] && S.days[k].x) || [];
+const nowTime = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const xText = k => { const a = xs(k), t = a.filter(Boolean).sort(); return times(a.length) + (t.length ? ' (' + t.join(', ') + ')' : ''); };
+const heart = (a, n) => `<button class="hb${n ? ' on' : ''}" data-a="${a}" aria-label="Отметить близость${n ? ', уже ' + times(n) : ''}">${icon('cycle')}${n ? `<b>${n}</b>` : ''}</button>`;
 const days = n => n + ' ' + word(n, 'день', 'дня', 'дней');
 const ICONS = {
   today: 'M3 14c3-5 6-5 9 0s6 5 9 0M3 19c3-3 6-3 9 0s6 3 9 0M16 6.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0', cal: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4',
@@ -142,6 +149,7 @@ function mark(k, m) {
   if (k === today()) c.push('d-today');
   const d = S.days[k];
   if (d && (d.m || d.f || d.n || d.s.length || d.p === .5)) c.push('mark');
+  if (xs(k).length) c.push('hx');
   return c.join(' ');
 }
 function headline(k, i, m) {
@@ -159,9 +167,10 @@ function vToday() {
   if (past) {
     const cur = m.last && m.last.start <= view && diff(m.last.end, view) <= Math.max(3, m.P) && !m.last.closed && (bleed(view) || i.ph === 'men');
     acts = cur
-      ? `<button class="btn men" data-a="end">${view === now ? 'Сегодня последний день' : 'Это последний день'}</button>`
+      ? `<button class="btn men" data-a="end">Последний день</button>`
       : bleed(view) ? '' : `<button class="btn men" data-a="start">Месячные начались</button>`;
-    acts += `<button class="btn alt" data-a="log" data-k="${view}">${icon('plus')}Отметить день</button>`;
+    acts += `<button class="btn alt" data-a="log" data-k="${view}">${S.set.sex ? 'Отметить' : icon('plus') + 'Отметить день'}</button>`;
+    if (S.set.sex) acts += heart('sex', xs(view).length);
   }
   const ask = m.last && !m.last.closed && !S.set.hormones && m.last.len < m.P && diff(m.last.start, now) >= m.P && view === now;
   const e = S.days[view], food = has ? pickFood([i.ph]).slice(0, 4) : [], set = pickSet(i.ph, view);
@@ -170,7 +179,7 @@ function vToday() {
 <div class="row acts">${acts || `<button class="btn alt" data-a="view" data-k="${now}">Вернуться к сегодня</button>`}</div>
 <div class="stack" style="margin-top:16px">
 ${ask ? `<section class="card"><h3>Когда закончились месячные?</h3><p class="soft small">Начались ${fmt(m.last.start)}. Так прогноз станет точнее.</p><input type="date" id="endDate" aria-label="Последний день месячных" min="${m.last.start}" max="${now}" value="${add(m.last.start, m.P - 1)}"><button class="btn wide" data-a="endDate">Сохранить</button></section>` : ''}
-${e && (e.m || e.f || e.s.length || e.n) ? `<section class="card"><div class="head"><h3>Твои отметки</h3><button class="link" data-a="log" data-k="${view}">Изменить</button></div><p>${esc([e.m, e.f ? 'сил: ' + ENERGY[e.f - 1][1].toLowerCase() : '', ...e.s].filter(Boolean).join(', '))}</p>${e.n ? `<p class="soft">${esc(e.n)}</p>` : ''}</section>` : ''}
+${e && (e.m || e.f || e.s.length || e.n || xs(view).length) ? `<section class="card"><div class="head"><h3>Твои отметки</h3><button class="link" data-a="log" data-k="${view}">Изменить</button></div>${e.m || e.f || e.s.length ? `<p>${esc([e.m, e.f ? 'сил: ' + ENERGY[e.f - 1][1].toLowerCase() : '', ...e.s].filter(Boolean).join(', '))}</p>` : ''}${xs(view).length ? `<p>Близость: ${xText(view)}</p>` : ''}${e.n ? `<p class="soft">${esc(e.n)}</p>` : ''}</section>` : ''}
 ${S.set.hormones ? `<section class="card"><h2>На гормональной контрацепции</h2><p>Обычно овуляции нет, поэтому фазы не показываю: гормоны даёт препарат. Кровотечение в перерыве похоже на месячные, но устроено иначе. Отметки и продукты работают как обычно.</p></section>`
   : has ? `<section class="card phase ${i.ph}"><h2>${P.name}</h2><p>${P.now}</p><div class="duo"><div><h3>Обычно легче</h3>${list(P.easy)}</div><div><h3>Бывает сложнее</h3>${list(P.hard)}</div></div><p>${P.self}</p>${m.sure ? '' : '<p class="small soft">Мы с тобой только знакомимся, поэтому расчёт примерный. После двух полных циклов он подстроится под тебя.</p>'}</section>` : ''}
 ${food.length ? `<section class="card"><div class="head"><h3>Что приготовить</h3><button class="link" data-a="tab" data-t="food">На неделю</button></div><p>${food.map(f => f[0].split(/[,:]/)[0].toLowerCase()).join(', ').replace(/^./, c => c.toUpperCase())}</p><p class="soft">Например: ${pickMeals([i.ph]).slice(0, 2).map(x => x[0].toLowerCase()).join(' или ')}.</p></section>` : ''}
@@ -181,11 +190,11 @@ ${food.length ? `<section class="card"><div class="head"><h3>Что пригот
 function vCal() {
   const m = model(), [y, mo] = month.split('-').map(Number), first = new Date(y, mo - 1, 1, 12), n = new Date(y, mo, 0).getDate(), off = (first.getDay() + 6) % 7;
   let c = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(d => `<span>${d}</span>`).join('') + '<i></i>'.repeat(off);
-  for (let d = 1; d <= n; d++) { const k = month + '-' + pad(d); c += `<button data-a="log" data-k="${k}" class="${mark(k, m)}" aria-label="${fmt(k)}">${d}</button>`; }
+  for (let d = 1; d <= n; d++) { const k = month + '-' + pad(d); c += `<button data-a="log" data-k="${k}" class="${mark(k, m)}" aria-label="${fmt(k)}${xs(k).length ? ', близость: ' + times(xs(k).length) : ''}">${d}</button>`; }
   const name = first.toLocaleDateString('ru-RU', { month: 'long' }).replace(/^./, x => x.toUpperCase()) + ' ' + y;
   const soon = m.next && m.late === 0 ? `Следующие месячные примерно ${fmt(m.next)}${m.sure ? '' : ', расчёт пока приблизительный'}.` : m.late ? `Месячные ждали ${fmt(m.next)}. Как начнутся, отметь, и прогноз пересчитается.` : '';
   return title('Календарь') + `<div class="stack"><section class="card"><div class="head"><button class="icon" data-a="mon" data-n="-1" aria-label="Предыдущий месяц">${icon('left')}</button><h2>${name}</h2><button class="icon" data-a="mon" data-n="1" aria-label="Следующий месяц">${icon('right')}</button></div><div class="cal">${c}</div>
-<div class="key"><span><i class="d-men"></i>месячные</span>${S.set.hormones ? '' : `<span><i class="d-exp"></i>прогноз</span>${S.set.ovu ? '<span><i class="d-ovu"></i>примерно овуляция</span>' : ''}`}</div></section>
+<div class="key"><span><i class="d-men"></i>месячные</span>${S.set.hormones ? '' : `<span><i class="d-exp"></i>прогноз</span>${S.set.ovu ? '<span><i class="d-ovu"></i>примерно овуляция</span>' : ''}`}${S.set.sex ? '<span><i class="hk">♥\uFE0E</i>близость</span>' : ''}</div></section>
 ${soon ? `<section class="card"><p>${soon}</p></section>` : ''}
 <p class="soft small">Нажми на любой день, чтобы отметить месячные, симптомы или настроение, в том числе за прошлые месяцы.</p>
 ${S.set.ovu && !S.set.hormones ? '<p class="soft small">Дни овуляции — только ориентир. Они не защищают от беременности: она возможна и в другие дни.</p>' : ''}</div>`;
@@ -395,6 +404,14 @@ function alerts(m) {
   if (Object.keys(S.days).filter(k => diff(k, now) <= 90 && S.days[k].s.includes('Сильная боль')).length >= 2) a.push('Сильная боль отмечена несколько раз за три месяца.');
   return a;
 }
+function sexCard(m) {
+  const now = today(), all = Object.keys(S.days).filter(k => k <= now && xs(k).length).sort().reverse();
+  if (!all.length) return `<section class="card"><h2>Близость</h2><p>Здесь появится история. Нажимай на сердечко на экране «Сегодня» или в любом дне календаря: каждое нажатие считается отдельным разом.</p></section>`;
+  const sum = p => all.filter(k => k.startsWith(p)).reduce((n, k) => n + xs(k).length, 0), ago = diff(all[0], now);
+  const prev = key(new Date(+now.slice(0, 4), +now.slice(5, 7) - 2, 1, 12)).slice(0, 7);
+  return `<section class="card"><h2>Близость</h2><p>Последний раз ${ago === 0 ? 'сегодня' : ago === 1 ? 'вчера' : days(ago) + ' назад'}. В этом месяце ${times(sum(now.slice(0, 7)))}, в прошлом ${times(sum(prev))}.</p>
+<div class="xl">${all.slice(0, 12).map(k => { const i = info(k, m); return `<button data-a="log" data-k="${k}"><span>${fmt(k)}</span><span class="soft small">${i.day && i.ph !== 'none' ? 'день ' + i.day : ''}</span><b>${xText(k)}</b></button>`; }).join('')}</div>${all.length > 12 ? '<p class="soft small">Более ранние дни отмечены сердечком в календаре.</p>' : ''}</section>`;
+}
 function vCycle() {
   const m = model(), al = alerts(m), ins = insights(m), l = m.six.map(c => c.len), known = m.ps.filter(p => p.closed || p.len > 1), max = Math.max(35, ...l);
   const cur = info(today(), m).ph;
@@ -402,6 +419,7 @@ function vCycle() {
 ${al.length ? `<section class="card ovu phase"><h3>Стоит обсудить с врачом</h3>${list(al, 'ovu')}<p class="small">Это не диагноз. Часто причина простая, но проверить лучше.</p></section>` : ''}
 <section class="card"><h2>Статистика</h2>${l.length ? `<div class="nums"><div><b>${mean(l)}</b>${word(mean(l), 'день', 'дня', 'дней')} цикл в среднем</div><div><b>${known.length ? mean(known.slice(-6).map(p => p.len)) : '–'}</b>столько дней идут месячные</div><div><b>${l.length > 1 ? Math.max(...l) - Math.min(...l) : '–'}</b>на столько дней отличаются циклы</div></div>
 <div>${m.six.slice().reverse().map(c => `<div class="bar"><span>${fmt(c.start, { day: 'numeric', month: 'short' })}</span><i><u style="width:${clamp(c.plen / max * 100, 2, 100)}%"></u></i><b>${c.len}</b></div>`).join('')}</div><p class="soft small">Полоска — цикл, розовая часть — месячные. Сдвиг на несколько дней от месяца к месяцу обычен.</p>` : '<p>Здесь появятся длина цикла и сравнение по месяцам, когда ты отметишь начало двух месячных. Прошлые можно добавить в календаре.</p>'}</section>
+${S.set.sex ? sexCard(m) : ''}
 <section class="card"><h2>Как бывает у тебя</h2>${ins.length ? ins.map(x => `<div class="${x.p}"><h3 style="color:var(--c)">${PHASES[x.p].name}</h3><p>${x.f ? 'Сил обычно ' + (x.f < 1.67 ? 'мало' : x.f < 2.34 ? 'средне' : 'много') + '. ' : ''}${x.top.length ? 'Чаще всего: ' + x.top.join(', ') + '.' : ''}</p></div>`).join('') : '<p>Отмечай силы, настроение и симптомы. После нескольких отметок покажу, что повторяется именно у тебя: это точнее общих описаний.</p>'}</section>
 <section class="card"><h2>Цикл простыми словами</h2><p>Цикл похож на море: то прилив, то отлив. Поэтому в разные дни ты и чувствуешь себя по-разному, и это не каприз. Первый день месячных — день 1. Обычно от начала до начала проходит от 21 до 35 дней, и ровно 28 бывает далеко не у всех.</p></section>
 ${['men', 'fol', 'ovu', 'lut'].map(p => { const x = PHASES[p]; return `<details class="${p}" ${p === cur ? 'open' : ''}><summary>${x.name}</summary><div><p>${x.now}</p><p><b>Обычно легче</b></p>${list(x.easy, p)}<p><b>Бывает сложнее</b></p>${list(x.hard, p)}<p>${x.self}</p></div></details>`; }).join('')}
@@ -420,16 +438,21 @@ function sheet(t, html) {
 }
 function closeSheet() { saveNote(); stopTimer(); stopPlay(); $('#sheet').hidden = true; document.body.style.overflow = ''; render(false); if (back && back.isConnected) back.focus({ preventScroll: true }); }
 let logKey = null;
-const day = k => S.days[k] || { p: 0, e: false, f: 0, m: '', s: [], n: '' };
-function put(k, d) { if (!d.p && !d.f && !d.m && !d.s.length && !d.n) delete S.days[k]; else S.days[k] = d; save(); }
+const day = k => S.days[k] || { p: 0, e: false, f: 0, m: '', s: [], n: '', x: [] };
+function put(k, d) { if (!d.p && !d.f && !d.m && !d.s.length && !d.n && !(d.x && d.x.length)) delete S.days[k]; else S.days[k] = d; save(); }
 function saveNote() { const n = $('#note'); if (n && logKey) { const d = { ...day(logKey), n: n.value.trim() }; put(logKey, d); } }
+function xBlock() {
+  const a = day(logKey).x || [], o = a.map((t, i) => [t, i]).sort((p, q) => (p[0] || '99').localeCompare(q[0] || '99'));
+  return `<h3>Близость${a.length ? ': ' + times(a.length) : ''}</h3>${o.map(([t, i]) => `<div class="xr"><input type="time" data-x="${i}" value="${t}" aria-label="Время"><button class="icon" data-a="xDel" data-i="${i}" aria-label="Убрать">${icon('x')}</button></div>`).join('')}<div class="xr">${heart('xAdd', a.length)}<span class="soft small">${a.length ? 'Нажми ещё, если было несколько раз. Время можно поправить или оставить пустым.' : 'Нажми на сердечко, каждое нажатие — отдельный раз.'}</span></div>`;
+}
 function openLog(k) {
+  $('#toast').hidden = true;
   logKey = k;
   const d = day(k), future = k > today(), i = info(k, model());
   const t = fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
   const group = (name, a, val, type) => `<div><h3 style="margin-bottom:10px">${name}</h3><div class="chips" role="group" aria-label="${name}">${a.map(([v, l]) => `<button class="chip" data-a="set" data-f="${type}" data-v="${v}" aria-pressed="${type === 's' ? d.s.includes(v) : val === v}">${l}</button>`).join('')}</div></div>`;
   if (future) return sheet(t, `<p>${i.day ? 'Прогноз: ' + (i.ph === 'none' ? 'день ' + i.day : PHASES[i.ph].name.toLowerCase() + ', день ' + i.day) + '.' : 'Этот день ещё впереди.'}</p><p class="soft">Отметить самочувствие можно, когда день наступит.</p>`);
-  sheet(t, group('Месячные', FLOWS, d.p, 'p') + group('Сколько сил', ENERGY, d.f, 'f') + group('Настроение', MOODS.map(x => [x, x]), d.m, 'm') + group('Симптомы', SYMPTOMS.map(x => [x, x]), 0, 's')
+  sheet(t, group('Месячные', FLOWS, d.p, 'p') + (S.set.sex ? `<div id="xs">${xBlock()}</div>` : '') + group('Сколько сил', ENERGY, d.f, 'f') + group('Настроение', MOODS.map(x => [x, x]), d.m, 'm') + group('Симптомы', SYMPTOMS.map(x => [x, x]), 0, 's')
     + `<label class="f">Заметка<textarea id="note" maxlength="2000" placeholder="Что хочется запомнить">${esc(d.n)}</textarea></label><button class="btn wide" data-a="close">Готово</button>`);
 }
 const stepper = (id, label, v) => `<div class="f">${label}<div class="step"><button data-a="step" data-id="${id}" data-n="-1" aria-label="Меньше">−</button><output id="${id}">${days(v)}</output><button data-a="step" data-id="${id}" data-n="1" aria-label="Больше">+</button></div></div>`;
@@ -440,10 +463,10 @@ function openInfo() {
 <h3>Связь</h3><p>Есть идея или что-то не работает? Напиши мне.</p>
 <a class="btn wide" href="https://t.me/${TG}" target="_blank" rel="noopener">Написать в Telegram</a>
 <h3>Как пользоваться</h3>
-<p><b>Сегодня.</b> День и фаза цикла простыми словами, отметки самочувствия.</p><p><b>Календарь.</b> Прошлые месячные и примерный прогноз.</p><p><b>Продукты и движение.</b> Идеи еды на неделю, упражнения и комплексы с музыкой.</p><p><b>Мой цикл.</b> Твоя статистика.</p>
+<p><b>Сегодня.</b> День и фаза цикла простыми словами, отметки самочувствия и близости.</p><p><b>Календарь.</b> Прошлые месячные и примерный прогноз.</p><p><b>Продукты и движение.</b> Идеи еды на неделю, упражнения и комплексы с музыкой.</p><p><b>Мой цикл.</b> Твоя статистика.</p>
 <h3>Твои записи</h3><p>Хранятся только на этом телефоне и никуда не отправляются. Если удалить приложение, они исчезнут, поэтому иногда сохраняй копию в настройках.</p>
 <h3>Важно</h3><p>Прогноз примерный: он не подходит для контрацепции и не заменяет врача.</p>
-<p class="soft small ver">@${TG}. Версия 13</p></div>`);
+<p class="soft small ver">@${TG}. Версия 14</p></div>`);
 }
 function openSettings() {
   const m = model();
@@ -451,6 +474,7 @@ function openSettings() {
 <p class="soft small">${m.sure ? 'Сейчас прогноз считается по твоим последним циклам: ' + days(m.L) + '. Эти числа запасные.' : 'Эти числа нужны, пока не накопится два полных цикла.'}</p>
 <label class="sw"><span>Принимаю гормональную контрацепцию<br><span class="soft small">Скрою фазы и прогноз</span></span><input type="checkbox" id="hormones" data-set="hormones" ${S.set.hormones ? 'checked' : ''}></label>
 <label class="sw"><span>Показывать примерную овуляцию</span><input type="checkbox" id="ovu" data-set="ovu" ${S.set.ovu ? 'checked' : ''}></label>
+<label class="sw"><span>Отмечать близость<br><span class="soft small">Если выключить, кнопка и история скроются, записи останутся</span></span><input type="checkbox" id="sex" data-set="sex" ${S.set.sex ? 'checked' : ''}></label>
 <h3>Фон</h3><div class="bgs">${BGS.map(([v, t]) => `<button data-a="bg" data-v="${v}" aria-pressed="${S.set.bg === v}"><img src="bg-${v}.webp" alt="">${t}</button>`).join('')}</div>
 <h3>Твои записи</h3><p class="soft small">Хранятся только на этом телефоне и никуда не отправляются. Если удалить приложение или очистить данные браузера, они пропадут, поэтому иногда делай копию.</p>
 <div class="row"><button class="btn alt" data-a="copyAll">Скопировать всё</button><button class="btn alt" data-a="restore">Вернуть из копии</button></div>
@@ -519,6 +543,12 @@ const ACT = {
   end() { const p = periods().filter(x => x.start <= view).pop(), k = view; if (p) change('Последний день отмечен', () => closeAt(p, k)); },
   endDate() { const v = $('#endDate').value, p = periods().pop(); if (!v || v < p.start || v > today()) return toast('Проверь дату'); change('Сохранено', () => closeAt(p, v)); },
   log(b) { openLog(b.dataset.k); },
+  sex() {
+    const k = view, t = k === today() ? nowTime() : '';
+    change(t ? 'Близость отмечена в ' + t : 'Близость отмечена', () => { const d = day(k); S.days[k] = { ...d, x: [...(d.x || []), t] }; });
+  },
+  xAdd() { saveNote(); const d = day(logKey); put(logKey, { ...d, x: [...(d.x || []), logKey === today() ? nowTime() : ''] }); $('#xs').innerHTML = xBlock(); },
+  xDel(b) { saveNote(); const d = day(logKey); put(logKey, { ...d, x: (d.x || []).filter((_, i) => i !== +b.dataset.i) }); $('#xs').innerHTML = xBlock(); },
   set(b) {
     saveNote();
     const d = { ...day(logKey), s: [...day(logKey).s] }, f = b.dataset.f, v = b.dataset.v;
@@ -569,7 +599,7 @@ const ACT = {
     if (!o || typeof o.days !== 'object' || !o.set) return toast('Текст копии не подходит');
     S = normalize(o); S.ready = true; logKey = null; save(); closeSheet(); toast('Записи вернулись');
   },
-  wipe() { sheet('Удалить все записи?', '<p>Месячные, симптомы и заметки исчезнут с этого телефона. Вернуть их можно будет только из копии.</p><button class="btn men wide" data-a="wipeYes">Удалить</button><button class="btn alt wide" data-a="close">Оставить</button>'); },
+  wipe() { sheet('Удалить все записи?', '<p>Месячные, симптомы, близость и заметки исчезнут с этого телефона. Вернуть их можно будет только из копии.</p><button class="btn men wide" data-a="wipeYes">Удалить</button><button class="btn alt wide" data-a="close">Оставить</button>'); },
   wipeYes() { S = { days: {}, set: { ...DEF, no: [] }, buy: {}, ready: false }; logKey = null; save(); tab = 'today'; closeSheet(); }
 };
 document.addEventListener('click', e => {
@@ -583,6 +613,7 @@ document.addEventListener('change', e => {
     S.buy.items = S.buy.items.filter(x => x !== t.dataset.buy); if (t.checked) S.buy.items.push(t.dataset.buy); save();
   }
   if (t.dataset.set) { S.set[t.dataset.set] = t.checked; save(); }
+  if (t.dataset.x && logKey) { const d = day(logKey); put(logKey, { ...d, x: (d.x || []).map((v, i) => (i === +t.dataset.x ? t.value.slice(0, 5) : v)) }); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
 // Приложение часто не закрывают, а сворачивают: наступил новый день — показываем его
