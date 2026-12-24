@@ -38,8 +38,8 @@ const fmt = (k, o = { day: 'numeric', month: 'long' }) => dt(k).toLocaleDateStri
 const word = (n, a, b, c) => { const x = n % 10, y = n % 100; return x === 1 && y !== 11 ? a : x >= 2 && x <= 4 && (y < 12 || y > 14) ? b : c; };
 const times = n => n + ' ' + word(n, 'раз', 'раза', 'раз');
 const xs = k => (S.set.sex && S.days[k] && S.days[k].x) || [];
-/* Сердечек столько, сколько раз: первое внизу, дальше по кругу: вправо, влево, вправо */
-const hearts = n => { if (!n) return ''; const st = Math.min(33, 360 / n); return `<i class="hs${n > 11 ? ' many' : ''}" aria-hidden="true">${Array.from({ length: n }, (_, j) => { const a = (180 - (j % 2 ? (j + 1) / 2 : -j / 2) * st) * Math.PI / 180; return `<i style="left:${(50 + 50 * Math.sin(a)).toFixed(1)}%;top:${(50 - 50 * Math.cos(a)).toFixed(1)}%">♥\uFE0E</i>`; }).join('')}</i>`; };
+/* Сердечек столько, сколько раз: первое сверху, дальше по кругу: вправо, влево, вправо */
+const hearts = n => { if (!n) return ''; const st = Math.min(33, 360 / n); return `<i class="hs${n > 11 ? ' many' : ''}" aria-hidden="true">${Array.from({ length: n }, (_, j) => { const a = (j % 2 ? (j + 1) / 2 : -j / 2) * st * Math.PI / 180; return `<i style="left:${(50 + 50 * Math.sin(a)).toFixed(1)}%;top:${(50 - 50 * Math.cos(a)).toFixed(1)}%">♥\uFE0E</i>`; }).join('')}</i>`; };
 const heart = (a, n) => `<button class="hb${n ? ' on' : ''}" data-a="${a}" aria-label="Отметить близость${n ? ', уже ' + times(n) : ''}">${icon('cycle')}${n ? `<b>${n}</b>` : ''}</button>`;
 const days = n => n + ' ' + word(n, 'день', 'дня', 'дней');
 const ICONS = {
@@ -464,7 +464,7 @@ function openInfo() {
 <p><b>Сегодня.</b> День и фаза цикла простыми словами, отметки самочувствия и близости.</p><p><b>Календарь.</b> Прошлые месячные и примерный прогноз.</p><p><b>Продукты и движение.</b> Идеи еды на неделю, упражнения и комплексы с музыкой.</p><p><b>Мой цикл.</b> Твоя статистика.</p>
 <h3>Твои записи</h3><p>Хранятся только на этом телефоне и никуда не отправляются. Если удалить приложение, они исчезнут, поэтому иногда сохраняй копию в настройках.</p>
 <h3>Важно</h3><p>Прогноз примерный: он не подходит для контрацепции и не заменяет врача.</p>
-<p class="soft small ver">@${TG}. Версия 17</p></div>`);
+<p class="soft small ver">@${TG}. Версия 18</p></div>`);
 }
 function openSettings() {
   const m = model();

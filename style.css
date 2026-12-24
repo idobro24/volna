@@ -40,7 +40,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 /* неделя: тонкие цифры прямо на фоне */
 .week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
 .week button{padding:4px 0;font-size:13px;font-weight:300;color:var(--on-soft);min-height:62px}
-.week b{position:relative;display:grid;place-items:center;width:36px;height:36px;margin:2px auto 0;border-radius:50%;font-size:17px;font-weight:300;color:var(--on)}
+.week b{position:relative;display:grid;place-items:center;width:36px;height:36px;margin:7px auto 0;border-radius:50%;font-size:17px;font-weight:300;color:var(--on)}
 .week .on b{background:rgba(255,255,255,.38)}
 .week b.d-today{outline:0;font-weight:400;box-shadow:inset 0 0 0 1px var(--on)}
 .week b.d-men{background:rgba(226,120,152,.38)!important;color:var(--on)!important}
@@ -237,4 +237,3 @@ main .hb{background:var(--glass);color:#FFB3C8;box-shadow:inset 0 0 0 1px var(--
 main .acts{flex-wrap:nowrap;align-items:center}main .acts .btn{flex:1 1 auto;min-width:0;padding:10px 12px}
 @media(max-width:339px){main .acts{flex-wrap:wrap}}
 .minus{font-size:26px;line-height:1;font-weight:300}
-.cal .mark:has(.hs)::after{bottom:8px}.week b.d-ovu:has(.hs)::before{bottom:-11px}
